@@ -42,6 +42,11 @@ def api_python() -> Path:
 
 def check_port(port: int) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        # Match Node/Uvicorn on POSIX: a recently closed connection may still be
+        # in TIME_WAIT even though no server is listening. This does not allow
+        # binding over an active listener. Windows reuse has different semantics.
+        if os.name != "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind((HOST, port))
         except OSError as exc:

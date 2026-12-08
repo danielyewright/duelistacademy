@@ -135,3 +135,26 @@ class DevLifecycleTests(unittest.TestCase):
             self.assertEqual(self.process.wait(timeout=15), 0, self.logs())
             self.assert_stopped()
             self.assertTrue(listening(port))
+
+
+    def test_immediate_restart_reuses_the_same_ports(self):
+        for _ in range(2):
+            self.launch()
+            self.await_ready()
+            self.process.send_signal(signal.SIGINT)
+            self.assertEqual(self.process.wait(timeout=15), 0, self.logs())
+            self.assert_stopped()
+
+    def test_preflight_accepts_recently_closed_connection(self):
+        from dev import check_port
+        with socket.socket() as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind(('127.0.0.1', 0))
+            port = server.getsockname()[1]
+            server.listen()
+            with socket.create_connection(('127.0.0.1', port)) as client:
+                connection, _ = server.accept()
+                connection.close()  # Server actively closes; its port enters TIME_WAIT.
+                self.assertEqual(client.recv(1), b'')
+        self.assertFalse(listening(port))
+        check_port(port)
