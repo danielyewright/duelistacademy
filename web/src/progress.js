@@ -25,6 +25,7 @@ export function recordAttempt(progress,answers,items=questions) {
 }
 export function attemptTotal(attempt){return attempt.questionIds?.length??attempt.answers.length;}
 export function getSkillSummary(progress){
+ if(Array.isArray(progress.skills))return progress.skills;
  const latest=new Map();
  for(const attempt of progress.attempts){
   const ids=attempt.questionIds??legacyIds;

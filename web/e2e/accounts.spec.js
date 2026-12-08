@@ -33,7 +33,7 @@ test('register, persist a profile, sign out and sign in again',async({page,conte
  await page.getByLabel('Password',{exact:true}).fill(password);
  await page.getByRole('button',{name:'Sign in to your account'}).click();
  await expect(page.getByRole('textbox',{name:'Account display name'})).toHaveValue('Updated duelist');
- await expect(page.getByText(/Accounts do not yet sync lessons/)).toBeVisible();
+ await expect(page.getByText(/Your lesson progress and training sessions are saved/)).toBeVisible();
 });
 test('separate browser sessions keep their account profiles isolated',async({browser})=>{
  test.skip(!base,'Requires the isolated live API test harness');

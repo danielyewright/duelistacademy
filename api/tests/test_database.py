@@ -3,7 +3,7 @@ import json
 import os
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 from datetime import datetime, timedelta, timezone
 from models import User, AuthSession
 from services.auth import COOKIE_NAME, limiter, token_digest
@@ -247,3 +247,139 @@ class PostgreSQLTests(unittest.TestCase):
         denied=self.client.post('/api/v1/auth/login',headers=headers,json=body)
         self.assertEqual(denied.status_code,429)
         self.assertEqual(denied.headers['retry-after'],'60')
+
+    def start_practice(self, result, lesson='cost', request_id=None, client=None):
+        client=client or self.client
+        body={'lesson_id':lesson,'request_id':request_id or str(uuid4())}
+        response=client.post('/api/v1/assessment-sessions',headers=self.auth_headers(result),json=body)
+        self.assertEqual(response.status_code,200,response.text)
+        return response.json()
+
+    def test_learning_completions_are_idempotent_and_owned(self):
+        result,_=self.register()
+        headers=self.auth_headers(result)
+        body={'version':'lunalight-foundations-2'}
+        for _ in range(2):
+            self.assertEqual(self.client.put('/api/v1/me/lesson-completions/roles',headers=headers,json=body).status_code,200)
+        progress=self.client.get('/api/v1/me/progress').json()
+        self.assertEqual(progress['lessons'],['roles'])
+        self.assertEqual(progress['attempts'],[])
+        self.assertTrue(all(s['status']=='unassessed' for s in progress['skills']))
+        with Session(get_engine()) as db:
+            from models import LessonCompletion
+            self.assertEqual(db.scalar(select(func.count()).select_from(LessonCompletion)),1)
+        self.assertEqual(self.client.put('/api/v1/me/lesson-completions/cost',headers=headers,json={'version':'wrong'}).status_code,409)
+        self.assertEqual(self.client.put('/api/v1/me/lesson-completions/missing',headers=headers,json=body).status_code,404)
+        self.assertEqual(self.client.put('/api/v1/me/lesson-completions/cost',json=body).status_code,403)
+        with TestClient(app) as other:
+            self.register(other)
+            self.assertEqual(other.get('/api/v1/me/progress').json()['lessons'],[])
+        check=self.client.post('/api/v1/me/lesson-checks/cost',headers=headers,json={**body,'choice':1})
+        self.assertTrue(check.json()['correct'])
+        self.assertEqual(self.client.get('/api/v1/me/progress').json()['attempts'],[])
+
+    def test_learning_server_scores_locks_answers_and_completes_once(self):
+        result,_=self.register();headers=self.auth_headers(result)
+        session=self.start_practice(result);path='/api/v1/assessment-sessions/'+session['id']
+        self.assertEqual(session['total'],2)
+        self.assertNotIn('answer',session['next_question'])
+        self.assertNotIn('snapshot',session)
+        self.assertEqual(self.client.post(path+'/complete',headers=headers).status_code,409)
+        first={'question_id':session['next_question']['question_id'],'choice':0}
+        answered=self.client.post(path+'/answers',headers=headers,json=first)
+        self.assertEqual(answered.status_code,200)
+        self.assertFalse(answered.json()['responses'][0]['correct'])
+        retry=self.client.post(path+'/answers',headers=headers,json=first)
+        self.assertEqual(retry.json()['answered'],1)
+        self.assertEqual(self.client.post(path+'/answers',headers=headers,json={**first,'choice':1}).status_code,409)
+        self.assertEqual(self.client.get('/api/v1/me/progress').json()['attempts'],[])
+        next_question=retry.json()['next_question']
+        self.assertNotIn('explanation',next_question)
+        self.assertEqual(self.client.post(path+'/answers',headers=headers,json={'question_id':next_question['question_id'],'choice':1,'score':999}).status_code,422)
+        self.assertEqual(self.client.post(path+'/answers',headers=headers,json={'question_id':next_question['question_id'],'choice':1}).status_code,200)
+        complete=self.client.post(path+'/complete',headers=headers).json()
+        self.assertEqual(complete['score'],1)
+        self.assertEqual(self.client.post(path+'/complete',headers=headers).json()['completed_at'],complete['completed_at'])
+        progress=self.client.get('/api/v1/me/progress').json()
+        self.assertEqual(len(progress['attempts']),1)
+        self.assertEqual(progress['attempts'][0]['score'],1)
+        self.assertEqual(progress['attempts'][0]['source'],'server')
+        self.assertEqual(progress['active_sessions'],[])
+        cost=next(s for s in progress['skills'] if s['lessonId']=='cost')
+        self.assertEqual((cost['tested'],cost['correct'],cost['status']),(2,1,'review'))
+
+    def test_learning_ownership_order_and_resume(self):
+        result,_=self.register();headers=self.auth_headers(result)
+        session=self.start_practice(result);path='/api/v1/assessment-sessions/'+session['id']
+        with Session(get_engine()) as db:
+            from models import AssessmentSession
+            pinned=db.get(AssessmentSession,UUID(session['id'])).snapshot
+        self.assertEqual(self.client.post(path+'/answers',headers=headers,json={'question_id':pinned[1]['question_id'],'choice':1}).status_code,409)
+        self.assertEqual(self.client.post(path+'/answers',headers=headers,json={'question_id':pinned[0]['question_id'],'choice':99}).status_code,422)
+        self.assertEqual(self.client.post(path+'/answers',headers=headers,json={'question_id':pinned[0]['question_id'],'choice':True}).status_code,422)
+        self.client.post(path+'/answers',headers=headers,json={'question_id':pinned[0]['question_id'],'choice':1})
+        resume=self.client.get(path).json()
+        self.assertEqual(resume['answered'],1)
+        self.assertEqual(resume['next_question']['question_id'],pinned[1]['question_id'])
+        self.assertEqual(self.client.get('/api/v1/me/progress').json()['active_sessions'][0]['id'],session['id'])
+        with TestClient(app) as other:
+            other_result,_=self.register(other)
+            for response in [other.get(path),other.post(path+'/answers',headers=self.auth_headers(other_result),json={'question_id':pinned[1]['question_id'],'choice':1}),other.post(path+'/complete',headers=self.auth_headers(other_result))]:
+                self.assertEqual(response.status_code,404)
+        with TestClient(app) as guest:
+            self.assertEqual(guest.get(path).status_code,401)
+
+    def test_learning_start_retry_and_snapshot_are_stable(self):
+        result,_=self.register();headers=self.auth_headers(result);key=str(uuid4())
+        first=self.start_practice(result,request_id=key)
+        self.assertEqual(self.start_practice(result,request_id=key)['id'],first['id'])
+        self.assertEqual(self.client.post('/api/v1/assessment-sessions',headers=headers,json={'lesson_id':'roles','request_id':key}).status_code,409)
+        question_id=first['next_question']['question_id']
+        with Session(get_engine()) as db, db.begin():
+            question=db.get(Question,UUID(question_id));original=question.correct_choice;question.correct_choice=0
+        try:
+            response=self.client.post('/api/v1/assessment-sessions/'+first['id']+'/answers',headers=headers,json={'question_id':question_id,'choice':1})
+            self.assertTrue(response.json()['responses'][0]['correct'])
+        finally:
+            with Session(get_engine()) as db, db.begin():db.get(Question,UUID(question_id)).correct_choice=original
+
+    def test_learning_concurrent_start_and_answer_are_idempotent(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from models import AssessmentAnswer,AssessmentSession
+        result,_=self.register();headers=self.auth_headers(result);key=str(uuid4())
+        def start():
+            with TestClient(app) as client:
+                client.cookies.update(self.client.cookies)
+                return client.post('/api/v1/assessment-sessions',headers=headers,json={'lesson_id':'cost','request_id':key})
+        with ThreadPoolExecutor(max_workers=2) as pool:responses=list(pool.map(lambda _:start(),range(2)))
+        self.assertEqual([r.status_code for r in responses],[200,200])
+        self.assertEqual(responses[0].json()['id'],responses[1].json()['id'])
+        session=responses[0].json();path='/api/v1/assessment-sessions/'+session['id']+'/answers'
+        body={'question_id':session['next_question']['question_id'],'choice':1}
+        def answer():
+            with TestClient(app) as client:
+                client.cookies.update(self.client.cookies)
+                return client.post(path,headers=headers,json=body)
+        with ThreadPoolExecutor(max_workers=2) as pool:responses=list(pool.map(lambda _:answer(),range(2)))
+        self.assertEqual([r.status_code for r in responses],[200,200])
+        with Session(get_engine()) as db:
+            self.assertEqual(db.scalar(select(func.count()).select_from(AssessmentAnswer).where(AssessmentAnswer.session_id==UUID(session['id']))),1)
+
+    def test_learning_full_session_and_focused_retry_update_only_tested_skills(self):
+        result,_=self.register();headers=self.auth_headers(result)
+        full=self.start_practice(result,lesson=None)
+        self.assertEqual(full['total'],6)
+        path='/api/v1/assessment-sessions/'+full['id']
+        for choice in [1,2,0,1,0,1]:
+            full=self.client.post(path+'/answers',headers=headers,json={'question_id':full['next_question']['question_id'],'choice':choice}).json()
+        complete=self.client.post(path+'/complete',headers=headers).json()
+        self.assertEqual(complete['score'],6)
+        self.assertTrue(all(s['status']=='practiced' for s in self.client.get('/api/v1/me/progress').json()['skills']))
+        focused=self.start_practice(result);path='/api/v1/assessment-sessions/'+focused['id']
+        for choice in [0,1]:
+            focused=self.client.post(path+'/answers',headers=headers,json={'question_id':focused['next_question']['question_id'],'choice':choice}).json()
+        self.client.post(path+'/complete',headers=headers)
+        skills={s['lessonId']:s for s in self.client.get('/api/v1/me/progress').json()['skills']}
+        self.assertEqual(skills['cost']['status'],'review')
+        self.assertEqual(skills['roles']['status'],'practiced')
+        self.assertEqual(skills['sequence']['status'],'practiced')

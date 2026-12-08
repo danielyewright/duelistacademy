@@ -5,7 +5,7 @@ import {useAuth} from './auth.jsx';
 
 export function AccountSummary({go}){
  const {user}=useAuth();
- return <div className="alert notice account-summary"><span>{user?`Signed in as ${user.display_name}. Learning history below is still guest practice on this browser.`:'Your learning history below is guest practice saved on this browser.'}</span><button className="btn-text text-button" onClick={()=>go('account')}>{user?'Manage account':'Sign in or create account'} <ArrowRight size={14}/></button></div>
+ return <div className="alert notice account-summary"><span>{user?`Signed in as ${user.display_name}. Learning history below is saved to your account.`:'Your learning history below is guest practice saved on this browser.'}</span><button className="btn-text text-button" onClick={()=>go('account')}>{user?'Manage account':'Sign in or create account'} <ArrowRight size={14}/></button></div>
 }
 export default function Account(){
  const auth=useAuth();
@@ -20,7 +20,7 @@ export default function Account(){
  }
  async function logout(){setBusy(true);setError('');try{await auth.logout();setMode('login');setPassword('');setSaved(false)}catch(problem){setError(problem.message)}finally{setBusy(false)}}
  return <><PageTitle eyebrow="YOUR ACCOUNT" title={auth.user?'A place to keep building':'Keep your identity with you'} description={auth.user?'Your account profile is saved on the development server.':'Create an account or sign in to Duelist Academy.'}/>
-  <div className="alert notice">Learning progress is still guest practice in this browser. Accounts do not yet sync lessons or assessment history.</div>
+  <div className="alert notice">{auth.user?'Your lesson progress and training sessions are saved to this account. Guest practice remains separate.':'Sign in to save lesson progress and training sessions to your account. Guest practice stays on this browser.'}</div>
   <section className="card panel account-panel">
    {auth.status==='loading'?<p role="status">Checking your session…</p>:auth.user?<>
     <p className="eyebrow">SIGNED IN</p><h2>Your account profile</h2><p className="account-email">{auth.user.email}</p>

@@ -56,7 +56,7 @@ def main():
             time.sleep(0.1)
         else:raise RuntimeError('Development services did not become ready')
         node=shutil.which('node')
-        return subprocess.run([node,str(ROOT/'web/node_modules/@playwright/test/cli.js'),'test'],cwd=ROOT/'web',env={**env,'DUELIST_LIVE_WEB_URL':origin}).returncode
+        return subprocess.run([node,str(ROOT/'web/node_modules/@playwright/test/cli.js'),'test',*sys.argv[1:]],cwd=ROOT/'web',env={**env,'DUELIST_LIVE_WEB_URL':origin}).returncode
     finally:
         if server is not None and server.poll() is None:
             server.send_signal(signal.CTRL_BREAK_EVENT if os.name=='nt' else signal.SIGINT)

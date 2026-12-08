@@ -1,4 +1,4 @@
-import React,{createContext,useContext,useEffect,useState} from 'react';
+import React,{createContext,useContext,useEffect,useState,useCallback} from 'react';
 const AuthContext=createContext({user:null,status:'guest',csrf:null});
 
 async function request(path,{method='GET',body,csrf,signal}={}){
@@ -30,6 +30,10 @@ export function AuthProvider({children}){
   catch(error){if(error.status!==401)throw error}
   setState({user:null,csrf:null,status:'guest'});
  }
- return <AuthContext.Provider value={{...state,authenticate,updateProfile,logout}}>{children}</AuthContext.Provider>
+ const apiRequest=useCallback(async(path,options={})=>{
+  try{return await request(path,{...options,csrf:state.csrf})}
+  catch(error){if(error.status===401)setState(current=>current.csrf===state.csrf?{user:null,csrf:null,status:'guest'}:current);throw error}
+ },[state.csrf]);
+ return <AuthContext.Provider value={{...state,authenticate,updateProfile,logout,apiRequest}}>{children}</AuthContext.Provider>
 }
 export function useAuth(){return useContext(AuthContext)}

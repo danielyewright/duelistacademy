@@ -44,7 +44,7 @@ All routes below are under `/api/v1`.
 - `POST /auth/logout`: revoke the current session and clear its cookie.
 - `GET /me`, `PATCH /me`: read/update only the signed-in user's profile (display_name).
 
-Vite proxies `/api` to the API. The card library uses PostgreSQL data with an explicit bundled fallback/retry. The Account screen provides registration, login, durable profile editing and sign-out. Academy/assessments and their progress remain guest-mode browser data; signing in does not silently import or sync it.
+Vite proxies `/api` to the API. The card library uses PostgreSQL data with an explicit bundled fallback/retry. The Account screen provides registration, login, durable profile editing and sign-out. Signed-in Academy lessons come from the versioned API, lesson completions persist per account, and Training Lab uses server-scored, resumable sessions. Guest learning history stays in localStorage and is never silently imported.
 
 ## Account security and current limits
 
@@ -58,6 +58,7 @@ All auth mutations require an exact allowed Origin (or same-origin Referer). Aut
 
 - `0001_curriculum`: versioned courses, lessons, private questions and card summaries.
 - `0002_accounts`: users and expiring opaque auth sessions.
+- `0003_learning`: account lesson completions, immutable assessment snapshots and locked answer submissions.
 
 `seed_data/lunalight.json` is an explicit sample snapshot: one course, three lessons, six questions and five cards. It is not a live card feed or format-legality source. Seeding is idempotent, refuses edits to an existing curriculum version and never silently overwrites existing cards. Public content responses omit answer keys; the separate guest frontend still bundles its own educational answers.
 
@@ -75,6 +76,24 @@ The PostgreSQL tests create uniquely named disposable databases on that configur
 
 From the root, `python3 -m unittest discover -s tests -v` checks actual Ctrl+C, sibling failure, occupied ports, and that an external database listener survives shutdown. Existing frontend checks: `npm --prefix web test`, `npm --prefix web run build`. The standalone browser suite skips live API/account checks unless `DUELIST_LIVE_WEB_URL` is explicitly configured.
 
-## Next backend slice
+## Account learning endpoints
 
-Authenticated lesson completion and server-scored assessment sessions, with ownership checks, curriculum versions, idempotent submissions and optional guest-history import. Learning progress will stay explicitly browser-local until that slice is implemented.
+All require a signed-in session; mutations also require the session-bound CSRF header and trusted origin.
+
+- `GET /me/progress?course_id=lunalight-foundations`: authenticated owner ID, current-version lesson completions, latest 50 completed sessions, current-version skill evidence, and unfinished sessions for the course.
+- `PUT /me/lesson-completions/{slug}` with `{course_id, version}`: idempotent completion; a stale version returns 409. Completion is reading progress, separate from assessed understanding.
+- `POST /me/lesson-checks/{slug}` with `{course_id, version, choice}`: server-graded lesson quick check; does not create an assessment session.
+- `POST /assessment-sessions` with `{course_id, lesson_id?, request_id}`: creates or returns an owned session. `request_id` is a client-generated UUID used for retry safety. Omit `lesson_id` for the full assessment.
+- `GET /assessment-sessions/{id}`: resume an owned session. Only the next unanswered question and already-submitted feedback are returned; future answer keys are excluded.
+- `POST /assessment-sessions/{id}/answers` with `{question_id, choice}`: submits the next question. Repeating the same choice is idempotent; changing a submitted choice or submitting out of order returns 409. Unknown/out-of-range choices are rejected.
+- `POST /assessment-sessions/{id}/complete`: requires all answers; calculates the score server-side and records a stable completion timestamp. Repeating completion does not create another attempt or alter its score.
+
+Session snapshots pin question wording, options and answer keys at creation. The server does not trust client-calculated scores, and responses are projected explicitly to avoid leaking unsubmitted answers. Row locks and unique constraints protect concurrent starts/submissions. Sessions are account-owned; other users receive 404. At most 20 unfinished sessions per user are allowed; existing sessions can be resumed. Completed history is retained in the database; progress returns the latest 50 results. Only current-version evidence contributes to current competency recommendations.
+
+Quick checks remain practice, and lesson completion does not imply assessment mastery. Abandoned guest assessments are not resumed; signed-in submitted answers survive reload, navigation and another signed-in browser. Finishing the session records the score in history. No automatic guest-history import or account-progress deletion endpoint is provided.
+
+## Verified slice and next work
+
+Verified against disposable databases on the configured development server: 22 API/database tests, 20 frontend tests, 10 browser checks, migration up/down and drift checks, plus the existing four launcher tests. Browser coverage includes cross-browser lesson/history persistence, unfinished session resume, account switching, API-outage retry without guest fallback, and preservation of the guest localStorage record.
+
+Next candidates are an explicit guest-history import design, email verification/password recovery, and reviewed curriculum authoring/publishing. PostgreSQL remains entirely user-managed.

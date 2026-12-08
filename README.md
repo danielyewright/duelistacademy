@@ -5,7 +5,7 @@ Train. Adapt. Master. An independent Yu-Gi-Oh! education and decision-training p
 ## Repository structure
 
 - `web/` — React + Vite + Bootstrap 6 frontend, JavaScript and JSX only. See [frontend documentation](web/README.md).
-- `api/` — FastAPI backend and future PostgreSQL models, migrations and database setup. See [API setup and plan](api/README.md). Versioned sample courses, lessons and card references are stored in PostgreSQL. Accounts and account profiles are database-backed; learning progress remains browser-local.
+- `api/` — FastAPI backend and future PostgreSQL models, migrations and database setup. See [API setup and plan](api/README.md). Versioned sample courses, lessons and card references are stored in PostgreSQL. Accounts, signed-in lesson progress and server-scored assessments are database-backed. Guest practice remains browser-local.
 - `dev.py` — starts/stops web and api only. PostgreSQL is always your existing development server, configured in `api/.env`; the launcher never manages it.
 
 ## Run both services
@@ -34,4 +34,4 @@ npm --prefix web run test:e2e
 
 Alternatively, run these commands from `web/` without `--prefix web`. Browser tests currently use installed Google Chrome on macOS; see `web/README.md` for other platforms.
 
-Intended domain: duelistacademy.com. This repository has not been deployed to that domain. The card library reads PostgreSQL-backed API data, with an explicit bundled fallback. Learning progress and appearance preferences remain browser-local; account registration/login and profile editing now use the API; learning progress sync is next.
+Intended domain: duelistacademy.com. This repository has not been deployed to that domain. The card library reads PostgreSQL-backed API data, with an explicit bundled fallback. Signed-in lesson progress and training sessions persist to the account across browsers. Guest practice and appearance preferences stay browser-local; guest records are never silently imported.
