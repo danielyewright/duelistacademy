@@ -5,7 +5,20 @@ Train. Adapt. Master. An independent Yu-Gi-Oh! education and decision-training p
 ## Repository structure
 
 - `web/` — React + Vite + Bootstrap 6 frontend, JavaScript and JSX only. See [frontend documentation](web/README.md).
-- `api/` — reserved for the FastAPI backend, PostgreSQL models, migrations and local database setup. See [backend plan](api/README.md). No backend or database is running yet.
+- `api/` — FastAPI backend and future PostgreSQL models, migrations and database setup. See [API setup and plan](api/README.md). Versioned sample courses, lessons and card references are stored in PostgreSQL. Accounts and account profiles are database-backed; learning progress remains browser-local.
+- `dev.py` — starts/stops web and api only. PostgreSQL is always your existing development server, configured in `api/.env`; the launcher never manages it.
+
+## Run both services
+
+After the one-time [API and PostgreSQL setup](api/README.md) and `npm --prefix web ci`, run from the repository root:
+
+```sh
+python3 dev.py
+```
+
+On Windows use `py -3 dev.py`. Web: http://127.0.0.1:5173. API docs: http://127.0.0.1:8000/docs. Ctrl+C closes web and API; your development database server keeps running. Alternative ports: `python3 dev.py --web-port 5174 --api-port 8001`.
+
+The API environment is installed and `api/.env` points to your existing development PostgreSQL server. On another checkout, follow the setup commands first. The launcher does not install dependencies automatically.
 
 ## Frontend development
 
@@ -21,4 +34,4 @@ npm --prefix web run test:e2e
 
 Alternatively, run these commands from `web/` without `--prefix web`. Browser tests currently use installed Google Chrome on macOS; see `web/README.md` for other platforms.
 
-Intended domain: duelistacademy.com. This repository has not been deployed to that domain. Progress and appearance preferences are stored in the current browser; accounts and cloud sync will be added through `api/`.
+Intended domain: duelistacademy.com. This repository has not been deployed to that domain. The card library reads PostgreSQL-backed API data, with an explicit bundled fallback. Learning progress and appearance preferences remain browser-local; account registration/login and profile editing now use the API; learning progress sync is next.

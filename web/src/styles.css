@@ -34,3 +34,7 @@
 .skill-links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px}.skill-links .text-button{font-size:11px}.review-plan-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:15px 0;border-top:1px solid var(--bs-border-color)}.review-plan-row h3{margin:0 0 6px;font-size:15px}.review-plan-row p{margin:0;font-size:12px;color:var(--bs-fg-2)}.feedback .feedback-link{font-size:11px;font-style:italic}
 @media(max-width:1100px){.skill-grid{grid-template-columns:1fr}.skill-item{padding:18px}.skill-links{margin-top:5px}}
 @media(max-width:620px){.lesson-objectives,.worked-example,.review-plan{padding:17px}.review-plan-row{flex-direction:column;align-items:flex-start;gap:12px}.lesson-section p,.worked-example p,.lesson-objectives ul{font-size:13px}.skill-evidence .section-heading h2{font-size:21px}.quick-check .answer{font-size:12px}}
+
+.card-source{justify-content:space-between;flex-wrap:wrap}.card-source .text-button{white-space:nowrap;padding:3px 0}
+
+.account-panel{max-width:600px}.account-panel h2{margin-top:20px}.account-mode{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}.account-email{color:var(--bs-fg-2);overflow-wrap:anywhere}.account-feedback{margin-top:20px;margin-bottom:0}.account-logout{margin-top:30px;padding-top:24px;border-top:1px solid var(--bs-border-color)}.account-summary{flex-wrap:wrap;justify-content:space-between}.account-summary .text-button{white-space:nowrap}

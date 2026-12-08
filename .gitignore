@@ -39,3 +39,23 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Local database files
+*.sqlite
+*.sqlite3
+
+# Retired generated database artifacts; never used by the app
+.postgres/
+.local-db.json

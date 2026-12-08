@@ -32,40 +32,41 @@ The browser checks currently use installed Google Chrome at the macOS path in `p
 - Six-question full assessment and two-question focused assessments with answer locking, choice-specific feedback, calculated scores and lesson-specific review plans.
 - Dashboard and profile recommendations based on the latest answer to each question; focused retries update only the concepts they assess.
 - Deep links such as `#academy/cost` and `#training/cost`, including reload and browser history support.
-- Five-card local library with name search, type filter, empty state and card details.
+- Five-card database-backed sample library with an explicitly labeled bundled fallback with name search, type filter, empty state and card details.
 - Editable demo profile, assessment history, and confirmed local reset.
 - Versioned localStorage persistence, corrupt-data recovery and a session-only warning if storage is blocked.
 - Keyboard-accessible controls, skip link, semantic forms, focus management and reduced-motion styling.
 
 ## Files
 
-- `src/App.jsx`: application shell, overview, Card Library, Profile and hash routing.
+- `src/App.jsx`: application shell, overview, Profile and hash routing.
+- `src/CardLibrary.jsx`: database-backed card search, API timeout/retry and explicit bundled fallback.
 - `src/Learning.jsx`: Academy, quick checks, full/focused Training Lab and learning recommendations.
 - `src/ui.jsx`: shared Bootstrap button, progress and page-title components.
 - `src/theme.css`: Bootstrap 6 CSS variables for system-aware light/dark palettes and system-default typography.
 - `src/styles.css`: responsive light/dark design system; system-default typography; custom typographic d/a identity.
 - `src/data.js`: explicitly limited educational sample curriculum, assessment and card summaries.
 - `src/progress.js`: persistence, validation, lesson completion and assessment scoring.
-- `tests/`: eleven automated logic and rendered interaction tests.
+- `tests/`: sixteen automated logic and rendered interaction tests.
 - `e2e/app.spec.js`: desktop, tablet and mobile real-browser vertical-slice checks.
 - `screenshots/`: captured desktop/mobile overview, result and card-library views.
 - `../api/README.md`: proposed FastAPI/PostgreSQL boundary and next implementation steps.
 
 ## Content and limits
 
-This is a local demo, without authentication, cloud synchronization, a live card feed, administration, a duel engine or a backend. Alex Morgan is a placeholder display name, not an authenticated identity. Local progress is device/browser-specific; assessment history is capped at the latest 50 sessions. Assessments are repeatable learning exercises, not validated competitive mastery measurements.
+This app now includes account registration/login and database-backed account profiles. It does not yet sync learning progress, provide a live card feed, administration or a duel engine. FastAPI now serves PostgreSQL-backed sample content in `../api/`; the card library consumes the card API, while Academy/assessment content and learner progress still run locally in this frontend. Alex Morgan is a placeholder display name, not an authenticated identity. Local progress is device/browser-specific; assessment history is capped at the latest 50 sessions. Assessments are repeatable learning exercises, not validated competitive mastery measurements.
 
 The five card records are original educational summaries, not complete rules text. Lunalight examples were checked against card text surfaced by the official [Yu-Gi-Oh! database](https://www.db.yugioh-card.com/yugiohdb/card_search.action?request_locale=en), including [this Lunalight list with card text](https://www.db.yugioh-card.com/yugiohdb/member_deck.action?cgid=73d889fbc17e48dc3ee7121b05736ca6&dno=85&request_locale=en). Check exact text and rulings before real play. No banlist, format legality, matchup or optimal combo claims are made. No official card artwork or brand assets are included. This is an independent project and is not affiliated with Konami.
 
 ## Next slice
 
-Add FastAPI/PostgreSQL persistence and authentication behind the existing learning journey, then migrate the sample curriculum into reviewed, versioned content. Add trusted card synchronization and format-specific rules metadata before expanding the curriculum or accepting public accounts.
+Add authenticated learning progress and server-scored assessments behind the existing journey, then move lessons/assessments fully to the versioned API content. Add trusted card synchronization and format-specific rules metadata before expanding the curriculum or accepting public accounts.
 
 ## Verified delivery
 
 - `npm run build`: passed, production files generated in `dist/`.
-- `npm test`: 11 tests passed across persistence/scoring and rendered interaction coverage.
-- `npm run test:e2e`: 6 Chrome tests passed: learning flows at 1440×1100, 768×1024 and 390×844, plus appearance checks at mobile/desktop widths and a missed-answer → exact lesson → focused retry flow, covering lesson completion, correct-answer assessment progression, results, reload persistence, profile history, mobile navigation and card search. No page errors or horizontal overflow detected in the checked dashboard/library views.
+- `npm test`: 16 tests passed across persistence/scoring and rendered interaction coverage.
+- `npm run test:e2e`: 9 Chrome tests passed with the live API enabled: learning flows at 1440×1100, 768×1024 and 390×844, plus registration/profile/logout/login and browser-session isolation checks, a live database-backed card-library outage/retry check, appearance checks at mobile/desktop widths and a missed-answer → exact lesson → focused retry flow, covering lesson completion, correct-answer assessment progression, results, reload persistence, profile history, mobile navigation and card search. No page errors or horizontal overflow detected in the checked dashboard/library views.
 - `npm audit --cache /private/tmp/duelist-npm-cache`: zero known vulnerabilities reported at delivery.
 
 Browser screenshots are actual captures from the working application, not design mockups.
@@ -87,3 +88,10 @@ Appearance defaults to the operating system preference. The header selector offe
 Recommendations use the latest answer to each question across the retained history. A successful focused retry can clear a review recommendation; a later wrong answer can reopen it. Unanswered questions are not counted as correct, and lesson completion is not treated as proof of understanding. Quick checks provide immediate feedback but do not add assessment sessions. Leaving or reloading an unfinished assessment discards that in-progress session; completed sessions remain saved.
 
 Educational explanations were checked against the [official Yellow Marten card text](https://www.db.yugioh-card.com/yugiohdb/card_search.action?cid=14187&ope=2&request_locale=en), the official card database, and Konami’s [PSCT activation guidance](https://www.yugioh-card.com/en/play/psct/psct-3/) and [cost guidance](https://www.yugioh-card.com/en/play/psct/psct-4/). The resource-planning exercise states its simplified Fusion requirement explicitly. Content remains a sample and has not had independent judge/editor review.
+
+For combined frontend/backend development, use `python3 dev.py` from the repository root after the API setup. Vite forwards `/api` to the local API; the learning screens have not yet been migrated to API persistence.
+
+
+## Accounts and database ownership
+
+The Account screen uses `/api/v1/auth/*` and `/api/v1/me` for registration, login, profile persistence and logout. Session tokens are kept in HttpOnly cookies; CSRF tokens are held in React state, not localStorage. Guest learning history is kept separate and labeled as browser-local, including after sign-in. PostgreSQL is always the user's pre-existing development server configured in `api/.env`. `dev.py` controls only the frontend/API processes.
