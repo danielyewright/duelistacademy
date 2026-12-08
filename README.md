@@ -1,6 +1,6 @@
 # Duelist Academy
 
-Train. Adapt. Master. A working mobile-first React + Vite frontend, written entirely in JavaScript and JSX. Intended domain: **duelistacademy.com**. Nothing has been deployed or connected to that domain.
+Train. Adapt. Master. A working mobile-first React + Vite + Bootstrap 6 frontend, written entirely in JavaScript and JSX. Intended domain: **duelistacademy.com**. Nothing has been deployed or connected to that domain.
 
 ## Run locally
 
@@ -36,11 +36,12 @@ The browser checks currently use installed Google Chrome at the macOS path in `p
 ## Files
 
 - `src/App.jsx`: application shell, overview, Academy, Training Lab, Card Library and Profile.
-- `src/styles.css`: responsive midnight/slate design system; Helvetica/Arial typography; custom typographic d/a identity.
+- `src/theme.css`: Bootstrap 6 CSS variables for system-aware light/dark palettes and system-default typography.
+- `src/styles.css`: responsive light/dark design system; system-default typography; custom typographic d/a identity.
 - `src/data.js`: explicitly limited educational sample curriculum, assessment and card summaries.
 - `src/progress.js`: persistence, validation, lesson completion and assessment scoring.
 - `tests/`: seven automated logic and rendered interaction tests.
-- `e2e/app.spec.js`: desktop and mobile real-browser vertical-slice checks.
+- `e2e/app.spec.js`: desktop, tablet and mobile real-browser vertical-slice checks.
 - `screenshots/`: captured desktop/mobile overview, result and card-library views.
 - `docs/backend.md`: proposed FastAPI/PostgreSQL boundary and next implementation steps.
 
@@ -58,7 +59,16 @@ Add FastAPI/PostgreSQL persistence and authentication behind the existing learni
 
 - `npm run build`: passed, production files generated in `dist/`.
 - `npm test`: 7 tests passed across persistence/scoring and rendered interaction coverage.
-- `npm run test:e2e`: 2 Chrome tests passed at 1440×1100 and 390×844, covering lesson completion, correct-answer assessment progression, results, reload persistence, profile history, mobile navigation and card search. No page errors or horizontal overflow detected in the checked dashboard/library views.
+- `npm run test:e2e`: 5 Chrome tests passed: learning flows at 1440×1100, 768×1024 and 390×844, plus appearance preference checks at mobile and desktop widths, covering lesson completion, correct-answer assessment progression, results, reload persistence, profile history, mobile navigation and card search. No page errors or horizontal overflow detected in the checked dashboard/library views.
 - `npm audit --cache /private/tmp/duelist-npm-cache`: zero known vulnerabilities reported at delivery.
 
 Browser screenshots are actual captures from the working application, not design mockups.
+
+
+## Bootstrap 6 foundation
+
+Bootstrap is pinned to `6.0.0-alpha.2` (a prerelease). `src/main.jsx` imports the framework CSS before the app theme and product-specific styling. The interface uses Bootstrap 6's mobile-first CSS grid (`grid`, `g-col-*`, responsive `md:`/`lg:` prefixes), cards, navigation, `btn-solid`/`btn-outline` button variants, theme utilities, form controls/radios, badges, alerts and progress bars. `src/theme.css` configures Bootstrap CSS variables; custom CSS handles the product identity and shell.
+
+React owns navigation, menu state, assessment state and persistence. Bootstrap's imperative JavaScript plugins are unnecessary for these controls. Application source remains JavaScript/JSX only. Bootstrap 6 is in alpha; review its migration notes before changing the pinned version.
+
+Appearance defaults to the operating system preference. The header selector offers System, Light and Dark, saved locally. System mode responds to OS appearance changes while the app is open. Both palettes use the native Windows/macOS system font stack.
