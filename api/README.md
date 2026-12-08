@@ -1,6 +1,6 @@
-# Backend boundary — proposed, not implemented
+# Duelist Academy API — planned
 
-The frontend vertical slice runs without a server dependency. Add a FastAPI modular monolith with PostgreSQL, SQLAlchemy and Alembic next. Avoid a parallel bot or microservices until the learning engine is durable.
+This directory will own the FastAPI service and PostgreSQL models, migrations and database configuration. The frontend in `../web/` runs without a server dependency. Add a FastAPI modular monolith with PostgreSQL, SQLAlchemy and Alembic next. Avoid a parallel bot or microservices until the learning engine is durable.
 
 ## First API slice
 
